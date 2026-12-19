@@ -75,7 +75,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='1.7.1';
+const APP_VERSION='1.7.2';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -230,6 +230,7 @@ function endPage(setupOnly){const c=S.config;const box=h('div',{});
   h('div',{id:'exout'}),
   h('div',{class:'row'},h('button',{class:'btn',onclick:()=>$('#cfgfile').click()},'导入 / 替换配置'),h('button',{class:'btn',onclick:()=>$('#bakfile').click()},'从备份恢复数据')),
   h('p',{class:'muted',id:'exmsg'},''),
+  h('button',{class:'btn',style:'width:100%;margin-top:10px',onclick:checkUpdate},'🔄 检查更新（需联网，数据不受影响）'),
   h('button',{class:'btn danger',style:'width:100%;margin-top:10px',onclick:resetAll},'清空本机全部数据（演练后使用）'),
   h('p',{class:'muted'},'版本 '+APP_VERSION+'　·　'+(navigator.onLine?'当前在线':'当前离线')+'　·　'+(persisted?'已申请持久存储':'持久存储未确认'))));return box}
 async function resetAll(){if(!confirm('清空本机全部记录和照片？此操作不可恢复。'))return;if(prompt('请输入“清空”二字确认')!=='清空')return;await tx('photos','readwrite',s=>s.clear());const cfg=S.config;S=blank();S.config=cfg;await save(true);await loadPhotoMeta();tab='home';render()}
@@ -263,9 +264,10 @@ async function doExport(kind,batch){const msg=$('#exmsg');try{await save(true);c
  const z=await makeZip(files);const nm={audio:'录音',video:'录像'}[kind]||'照片';readyBtn(new File([z],base+'_'+nm+(batch+1)+'.zip',{type:'application/zip'}),nm+'第 '+(batch+1)+' 批');msg.textContent='已生成，点下方按钮保存'}catch(e){msg.textContent='导出失败：'+e.message;alert('导出失败：'+e.message)}}
 async function share(file){if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return}catch(e){if(e.name==='AbortError')return}}const u=URL.createObjectURL(file);const a=h('a',{href:u,download:file.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 // ---------- boot
-let persisted=false;
+let persisted=false,swReg=null;
+async function checkUpdate(){const m=$('#exmsg');if(!navigator.onLine){alert('当前离线，请联网后再检查更新');return}m.textContent='正在检查更新…';try{await save(true);const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();const v=(t.match(/APP_VERSION='([\d.]+)'/)||[])[1];if(!v){m.textContent='无法读取线上版本';return}if(v===APP_VERSION){m.textContent='已是最新版本 v'+v;return}m.textContent='发现新版本 v'+v+'，正在更新（数据不受影响）…';if(swReg)await swReg.update().catch(()=>{});setTimeout(()=>location.reload(),2500)}catch(e){m.textContent='检查失败：'+e.message}}
 (async()=>{try{db=await openDB();S=(await kvGet('state'))||blank();await loadPhotoMeta();if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persist().catch(()=>false)}$('#saved').textContent=S.updated?'已存本机 '+S.updated.slice(11,16):'就绪';render()}catch(e){document.body.textContent='无法打开本机存储：'+e.message+'。请改用纸质单。'}
- if('speechSynthesis'in window)speechSynthesis.getVoices();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+ if('speechSynthesis'in window)speechSynthesis.getVoices();if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{swReg=r;r.update().catch(()=>{})}).catch(()=>{});let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||rec)return;reloaded=true;save(true).then(()=>location.reload())})}})();
 window.addEventListener('pagehide',()=>{stopRec();if(S)save(true)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S){stopRec();save(true)}});
 </script>
