@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="现场点验">
+<meta name="apple-mobile-web-app-title" content="Field Check">
 <meta name="theme-color" content="#233B50">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<title>现场点验</title>
+<title>Field Check</title>
 <style>
 :root{--navy:#233B50;--teal:#006761;--pale:#EEF3F5;--line:#D3DEE3;--warn:#8A4B08;--warnbg:#FFF1D6;--ok:#0B6B4F;--okbg:#DFF4EA;--red:#A3261A;font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",system-ui,sans-serif;color:#1B2E3B;background:var(--pale)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -62,7 +62,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 </style>
 </head>
 <body>
-<header><div style="display:flex;align-items:center;gap:10px"><svg width="40" height="40" viewBox="0 0 100 100" aria-label="WD" style="flex:none"><rect x="6" y="6" width="88" height="88" rx="16" fill="#233B50" stroke="#F5C400" stroke-width="8"/><text x="50" y="62" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="34" fill="#fff">WD</text></svg><div><b id="htitle">现场点验</b><small id="hsub">WD 维度探索 · WD Explore</small></div></div><span id="saved">未加载</span></header>
+<header><div style="display:flex;align-items:center;gap:10px"><svg width="40" height="40" viewBox="0 0 100 100" aria-label="WD" style="flex:none"><rect x="6" y="6" width="88" height="88" rx="16" fill="#233B50" stroke="#F5C400" stroke-width="8"/><text x="50" y="62" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="34" fill="#fff">WD</text></svg><div><b id="htitle">Field Check</b><small id="hsub">On-site Equipment Verification</small></div></div><span id="saved">未加载</span></header>
 <main id="main"></main>
 <nav id="nav"></nav>
 <div id="sheet"><div class="in"><div class="bar"><b id="stitle"></b><button class="btn pri" id="sclose">完成</button></div><div id="sbody"></div></div></div>
@@ -75,7 +75,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='1.6.5';
+const APP_VERSION='1.7.0';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -166,7 +166,7 @@ $('#sclose').onclick=()=>{if(rec&&!confirm('正在录音，关闭将停止并保
 const TABS=[['home','🏠','首页'],['parts','📸','点验'],['q','💬','问题'],['rec','📝','记录'],['photos','🖼','照片'],['end','✅','收尾']];
 let tab='home';
 function nav(){$('#nav').replaceChildren(...TABS.map(([k,i,t])=>h('button',{class:tab===k?'on':'',onclick:()=>{tab=k;render();window.scrollTo(0,0)}},h('i',{},i),t)))}
-function render(){nav();const m=$('#main');if(!S.config&&tab!=='end'){m.replaceChildren(setupPage());return}m.replaceChildren(({home:homePage,q:qPage,parts:partsPage,rec:recPage,photos:photoPage,end:endPage})[tab]());const c=S.config;if(c){$('#htitle').textContent=c.project.title||'现场点验'}}
+function render(){nav();const m=$('#main');if(!S.config&&tab!=='end'){m.replaceChildren(setupPage());return}m.replaceChildren(({home:homePage,q:qPage,parts:partsPage,rec:recPage,photos:photoPage,end:endPage})[tab]());}
 function setupPage(){return h('div',{},h('div',{class:'card'},h('h2',{},'第一步：导入项目配置'),h('p',{},'本程序不内置任何项目内容。请导入随附的“项目配置 .json”文件（可放在“文件”App 的“我的 iPhone”里）。导入后全程可离线使用。'),h('button',{class:'btn pri',style:'width:100%',onclick:()=>$('#cfgfile').click()},'选择配置文件'),h('p',{class:'muted'},'数据、照片只保存在本机这个 App 里，不会自动上传。请在“收尾”页定期导出备份。')),endPage(true))}
 $('#cfgfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c=JSON.parse(await f.text());if(!c.project||!Array.isArray(c.questions)||!Array.isArray(c.parts))throw Error('不是有效的项目配置');if(S.config&&!confirm('替换当前配置？已记录的数据保留。'))return;S.config=c;await save(true);tab='home';render();toast('配置已导入')}catch(x){alert('导入失败：'+x.message)}};
 function stats(){const c=S.config;const qs=c.questions.filter(q=>(S.q[q.id]||{}).status&&S.q[q.id].status!=='未问').length;const ps=c.parts.filter(p=>(S.parts[p.id]||{}).status).length;const pp=c.parts.filter(p=>photosOf(p.id).length).length;const au=allAudios().filter(p=>!p.void).length;const vi=allVideos().filter(p=>!p.void).length;return{qs,qt:c.questions.length,ps,pp,pt:c.parts.length,rec:S.records.filter(r=>!r.void).length,ph:allPhotos().filter(p=>!p.void).length,au,vi}}
