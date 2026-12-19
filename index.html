@@ -62,7 +62,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 </style>
 </head>
 <body>
-<header><div><b id="htitle">现场点验</b><small id="hsub">离线 · 数据只存本机</small></div><span id="saved">未加载</span></header>
+<header><div style="display:flex;align-items:center;gap:10px"><svg width="40" height="40" viewBox="0 0 100 100" aria-label="WD" style="flex:none"><rect x="6" y="6" width="88" height="88" rx="16" fill="#233B50" stroke="#F5C400" stroke-width="8"/><text x="50" y="62" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="34" fill="#fff">WD</text></svg><div><b id="htitle">现场点验</b><small id="hsub">离线 · 数据只存本机</small></div></div><span id="saved">未加载</span></header>
 <main id="main"></main>
 <nav id="nav"></nav>
 <div id="sheet"><div class="in"><div class="bar"><b id="stitle"></b><button class="btn pri" id="sclose">完成</button></div><div id="sbody"></div></div></div>
@@ -75,7 +75,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='1.6.2';
+const APP_VERSION='1.6.3';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -155,7 +155,7 @@ function chips(opts,val,onpick){return h('div',{class:'chips'},opts.map(o=>h('bu
 function field(label,obj,key,opt={}){const el=h(opt.area?'textarea':'input',{value:obj[key]||'',placeholder:opt.ph||'',oninput:e=>{obj[key]=e.target.value;(opt.after||(()=>{}))();save()}});if(opt.type)el.type=opt.type;return h('div',{},h('label',{},label),el)}
 function L(){return S.lang==='en'?'en':'jp'}
 function T(o){if(!o)return'';if(typeof o==='string')return o;return o[L()]||o.jp||''}
-function langBtn(after){return h('button',{class:'btn',type:'button',onclick:()=>{S.lang=L()==='en'?'jp':'en';save();after?after():render()}},L()==='en'?'English ⇄ 日本語':'日本語 ⇄ English')}
+function langBtn(after){return h('button',{class:'btn',type:'button',style:'white-space:nowrap',onclick:()=>{S.lang=L()==='en'?'jp':'en';save();after?after():render()}},L()==='en'?'English ⇄ 日本語':'日本語 ⇄ English')}
 function speak(text,rate){if(!('speechSynthesis'in window)){alert('此设备不支持朗读');return}speechSynthesis.cancel();const lang=L()==='en'?'en-US':'ja-JP';const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=rate||1;const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith(lang.slice(0,2)));if(vs.length)u.voice=vs.find(v=>v.localService)||vs[0];else toast('未找到'+(lang==='ja-JP'?'日语':'英语')+'声音，见说明');speechSynthesis.speak(u)}
 let bigItems=[];
 function bigShow(...items){bigItems=items.filter(Boolean);drawBig();$('#big').style.display='block'}
@@ -178,7 +178,7 @@ function homePage(){const c=S.config,st=stats();const ok=permOK('text');
   h('details',{},h('summary',{class:'muted'},'对方语言话术（点开，可放大、朗读）'),langBtn(),...(c.permissions||[]).map(p=>h('div',{class:'item'},h('div',{class:'t'},h('b',{},p.cn),h('div',{class:'jp'},T(p))),h('button',{class:'btn',onclick:()=>bigShow(p)},'放大 / 朗读')))));
  return h('div',{},
   !S.device.prefix||!S.device.author?h('div',{class:'banner'},'请先填写本机记录人并选择编号前缀'):null,
-  h('div',{class:'row',style:'margin-bottom:12px'},h('span',{class:'muted',style:'flex:2'},'给对方看 / 朗读的语言：'),langBtn()),
+  h('div',{class:'row',style:'margin-bottom:12px'},h('span',{class:'muted',style:'flex:1 1 40%'},'给对方看 / 朗读的语言：'),langBtn()),
   h('div',{class:'banner'+(ok?' ok':'')},ok?'文字记录已获许可（'+S.perm.text+'）':'文字记录许可：'+S.perm.text+'，确认前只做寒暄'),
   h('div',{class:'card'},h('h2',{},c.project.title),h('table',{class:'mini'},...[['日期',c.project.date],['设备（文件记载）',c.project.device],['地点',c.project.location]].map(([a,b])=>h('tr',{},h('td',{class:'muted',style:'width:34%'},a),h('td',{},b||'—')))),c.project.note?h('p',{class:'muted'},c.project.note):null),
   dev,perm,
