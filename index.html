@@ -20,6 +20,7 @@ header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding
 header b{font-size:17px}header small{display:block;opacity:.8;font-size:12px}
 #saved{font-size:12px;background:rgba(255,255,255,.15);padding:3px 8px;border-radius:20px;white-space:nowrap}
 main{padding:12px;max-width:760px;margin:auto}
+@media(min-width:700px){main{padding:20px}#big p{font-size:36px}.thumbs{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}#sheet .in,#viewer .vin{max-width:820px;margin:0 auto}}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;background:none;padding:7px 0 6px;font-size:12px;color:#5C7280;min-height:54px}
 nav button i{display:block;font-style:normal;font-size:19px;line-height:1.2}
@@ -74,7 +75,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='1.6.1';
+const APP_VERSION='1.6.2';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -125,7 +126,7 @@ async function finishRec(){const r=rec;rec=null;clearInterval(r.timer);r.stream.
  await photoPut({id,kind:'audio',blob,type,ext:type.includes('mp4')?'m4a':type.includes('webm')?'webm':'audio',size:blob.size,dur:Math.round((Date.now()-r.t0)/1000),ts:r.start,author:S.device.author,link:r.link,who:r.who,caption:'',void:false});await save(true);await loadPhotoMeta();toast(id+' 录音已存本机')}catch(e){alert('录音保存失败：'+e.message)}r.after&&r.after();if(!viewing)render()}
 async function playAudio(id,el){const p=await photoGet(id);if(!p)return;const u=URL.createObjectURL(p.blob);const a=h(p.kind==='video'?'video':'audio',{controls:true,playsInline:true,src:u,style:'width:100%'});el.replaceWith(a);a.play().catch(()=>{})}
 function audioBox(link,refresh,compact){const list=audiosOf(link).concat(videosOf(link));const holder=S.marks||(S.marks={});const marks=holder[link]||[];
- return h('div',{style:'margin-top:12px'},h('h3',{},compact?'语音描述':'录音 / 录像'),compact?null:h('p',{class:'muted',style:'margin:0 0 6px'},'日方解释需对方同意；来不及打字时可用“我方口述”，回来后由 Claude 转写整理。'),
+ return h('div',{style:'margin-top:12px'},h('h3',{},compact?'语音描述':'录音 / 录像'),compact?null:h('p',{class:'muted',style:'margin:0 0 6px'},'日方解释需对方同意；来不及打字时可用“我方口述”，回来后再整理成文字。'),
   h('div',{class:'row'},...(rec&&rec.link===link?[h('button',{class:'btn danger',id:'recbtn',type:'button',onclick:stopRec},'⏹ 停止录音（'+rec.who+'）')]:[h('button',{class:'btn pri',type:'button',disabled:!!rec,onclick:()=>startRec(link,refresh,'日方')},rec?'正在录音':'🎙 录日方解释'),h('button',{class:'btn',type:'button',disabled:!!rec,style:'background:#E3F0F7',onclick:()=>startRec(link,refresh,'我方')},rec?'正在录音':'🗣 我方口述')]),
    compact?null:h('button',{class:'btn',type:'button',onclick:()=>takeVideo(link,refresh)},'🎥 录像'),
    compact?null:h('button',{class:'btn',type:'button',onclick:()=>{(holder[link]=holder[link]||[]).push(jst());save();toast('已打点 '+jst().slice(11,19));refresh&&refresh()}},'📍 外部录音打点')),
@@ -170,7 +171,7 @@ function setupPage(){return h('div',{},h('div',{class:'card'},h('h2',{},'第一�
 $('#cfgfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c=JSON.parse(await f.text());if(!c.project||!Array.isArray(c.questions)||!Array.isArray(c.parts))throw Error('不是有效的项目配置');if(S.config&&!confirm('替换当前配置？已记录的数据保留。'))return;S.config=c;await save(true);tab='home';render();toast('配置已导入')}catch(x){alert('导入失败：'+x.message)}};
 function stats(){const c=S.config;const qs=c.questions.filter(q=>(S.q[q.id]||{}).status&&S.q[q.id].status!=='未问').length;const ps=c.parts.filter(p=>(S.parts[p.id]||{}).status).length;const pp=c.parts.filter(p=>photosOf(p.id).length).length;const au=allAudios().filter(p=>!p.void).length;const vi=allVideos().filter(p=>!p.void).length;return{qs,qt:c.questions.length,ps,pp,pt:c.parts.length,rec:S.records.filter(r=>!r.void).length,ph:allPhotos().filter(p=>!p.void).length,au,vi}}
 function homePage(){const c=S.config,st=stats();const ok=permOK('text');
- const dev=h('div',{class:'card'},h('h2',{},'本机记录人'),h('div',{class:'row'},field('姓名',S.device,'author',{ph:'记录人姓名'}),h('div',{},h('label',{},'编号前缀'),h('select',{onchange:e=>{if(S.records.length||S.seq.photo){if(!confirm('已有编号，改前缀只影响之后的新编号。继续？')){e.target.value=S.device.prefix;return}}S.device.prefix=e.target.value;save();render()}},['','W','J','X'].map(x=>h('option',{value:x,selected:S.device.prefix===x},x||'请选择'))))),h('p',{class:'muted'},'两台手机请选不同前缀（如 W、J），编号就不会重复。'));
+ const dev=h('div',{class:'card'},h('h2',{},'本机记录人'),h('div',{class:'row'},field('姓名',S.device,'author',{ph:'记录人姓名'}),h('div',{},h('label',{},'编号前缀'),h('select',{onchange:e=>{if(S.records.length||S.seq.photo){if(!confirm('已有编号，改前缀只影响之后的新编号。继续？')){e.target.value=S.device.prefix;return}}S.device.prefix=e.target.value;save();render()}},[['','请选择'],['W','W（主记录人手机）'],['J','J（第二人手机）'],['T','T（iPad）'],['X','X（备用设备）']].map(([x,t])=>h('option',{value:x,selected:S.device.prefix===x},t))))),h('p',{class:'muted'},'每台设备选不同前缀（手机 W、J，iPad 用 T），编号就不会重复。'));
  const perm=h('div',{class:'card'},h('h2',{},'现场许可（先问再做）'),
   ...[['text','文字记录'],['photo','拍摄'],['audio','录音（对方解释）'],['video','录像'],['share','照片 / 录音 / 录像用于向买方报告']].map(([k,t])=>h('div',{},h('label',{},t),chips(PERM_ST,S.perm[k],v=>{S.perm[k]=v||'待确认';save()}))),
   field('不可拍摄的区域 / 物品',S.perm,'nogo',{area:true}),field('许可人 / 时间 / 方式',S.perm,'who',{ph:'例：工厂 ○○ 先生 10:05 口头同意'}),
