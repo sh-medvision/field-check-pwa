@@ -74,7 +74,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='1.5.0';
+const APP_VERSION='1.6.0';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -152,7 +152,13 @@ function toast(t){$('#saved').textContent=t;setTimeout(()=>{if(S&&S.updated)$('#
 function permOK(k){return['已获许可','部分许可'].includes(S.perm[k])}
 function chips(opts,val,onpick){return h('div',{class:'chips'},opts.map(o=>h('button',{type:'button',class:'chip'+(o===val?' on':''),onclick:e=>{const nv=o===val?'':o;onpick(nv);val=nv;[...e.target.parentNode.children].forEach(b=>b.classList.toggle('on',b.textContent===nv))}},o)))}
 function field(label,obj,key,opt={}){const el=h(opt.area?'textarea':'input',{value:obj[key]||'',placeholder:opt.ph||'',oninput:e=>{obj[key]=e.target.value;(opt.after||(()=>{}))();save()}});if(opt.type)el.type=opt.type;return h('div',{},h('label',{},label),el)}
-function bigShow(...texts){const b=$('#big');b.replaceChildren(...texts.filter(Boolean).map(t=>h('p',{},t)),h('button',{class:'btn pri',style:'width:100%;font-size:20px;min-height:56px',onclick:()=>b.style.display='none'},'关闭'));b.style.display='block'}
+function L(){return S.lang==='en'?'en':'jp'}
+function T(o){if(!o)return'';if(typeof o==='string')return o;return o[L()]||o.jp||''}
+function langBtn(after){return h('button',{class:'btn',type:'button',onclick:()=>{S.lang=L()==='en'?'jp':'en';save();after?after():render()}},L()==='en'?'English ⇄ 日本語':'日本語 ⇄ English')}
+function speak(text,rate){if(!('speechSynthesis'in window)){alert('此设备不支持朗读');return}speechSynthesis.cancel();const lang=L()==='en'?'en-US':'ja-JP';const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=rate||1;const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith(lang.slice(0,2)));if(vs.length)u.voice=vs.find(v=>v.localService)||vs[0];else toast('未找到'+(lang==='ja-JP'?'日语':'英语')+'声音，见说明');speechSynthesis.speak(u)}
+let bigItems=[];
+function bigShow(...items){bigItems=items.filter(Boolean);drawBig();$('#big').style.display='block'}
+function drawBig(){const b=$('#big');const texts=bigItems.map(T).filter(Boolean);const all=texts.join('\n');b.replaceChildren(h('div',{class:'row',style:'margin-bottom:18px'},langBtn(drawBig)),...texts.map(t=>h('p',{lang:L()==='en'?'en':'ja'},t)),h('div',{class:'row',style:'margin-bottom:10px'},h('button',{class:'btn pri',style:'font-size:19px;min-height:56px',onclick:()=>speak(all,1)},'🔊 朗读'),h('button',{class:'btn',style:'font-size:19px;min-height:56px',onclick:()=>speak(all,.75)},'🐢 慢速'),h('button',{class:'btn',style:'font-size:19px;min-height:56px',onclick:()=>speechSynthesis.cancel()},'⏹ 停')),h('button',{class:'btn',style:'width:100%;font-size:20px;min-height:56px',onclick:()=>{speechSynthesis.cancel();b.style.display='none'}},'关闭'))}
 function openSheet(title,build){$('#stitle').textContent=title;const body=$('#sbody');const draw=()=>{const y=$('#sheet .in').scrollTop;body.replaceChildren(build(draw));$('#sheet .in').scrollTop=y};draw();$('#sheet').style.display='block';$('#sheet .in').scrollTop=0}
 $('#sclose').onclick=()=>{if(rec&&!confirm('正在录音，关闭将停止并保存录音。继续？'))return;stopRec();$('#sheet').style.display='none';save(true);render()};
 // ---------- pages
@@ -168,9 +174,10 @@ function homePage(){const c=S.config,st=stats();const ok=permOK('text');
  const perm=h('div',{class:'card'},h('h2',{},'现场许可（先问再做）'),
   ...[['text','文字记录'],['photo','拍摄'],['audio','录音（对方解释）'],['video','录像'],['share','照片 / 录音 / 录像用于向买方报告']].map(([k,t])=>h('div',{},h('label',{},t),chips(PERM_ST,S.perm[k],v=>{S.perm[k]=v||'待确认';save()}))),
   field('不可拍摄的区域 / 物品',S.perm,'nogo',{area:true}),field('许可人 / 时间 / 方式',S.perm,'who',{ph:'例：工厂 ○○ 先生 10:05 口头同意'}),
-  h('details',{},h('summary',{class:'muted'},'日语话术（点开 / 可放大给对方看）'),...(c.permissions||[]).map(p=>h('div',{class:'item'},h('div',{class:'t'},h('b',{},p.cn),h('div',{class:'jp'},p.jp)),h('button',{class:'btn',onclick:()=>bigShow(p.jp)},'放大')))));
+  h('details',{},h('summary',{class:'muted'},'对方语言话术（点开，可放大、朗读）'),langBtn(),...(c.permissions||[]).map(p=>h('div',{class:'item'},h('div',{class:'t'},h('b',{},p.cn),h('div',{class:'jp'},T(p))),h('button',{class:'btn',onclick:()=>bigShow(p)},'放大 / 朗读')))));
  return h('div',{},
   !S.device.prefix||!S.device.author?h('div',{class:'banner'},'请先填写本机记录人并选择编号前缀'):null,
+  h('div',{class:'row',style:'margin-bottom:12px'},h('span',{class:'muted',style:'flex:2'},'给对方看 / 朗读的语言：'),langBtn()),
   h('div',{class:'banner'+(ok?' ok':'')},ok?'文字记录已获许可（'+S.perm.text+'）':'文字记录许可：'+S.perm.text+'，确认前只做寒暄'),
   h('div',{class:'card'},h('h2',{},c.project.title),h('table',{class:'mini'},...[['日期',c.project.date],['设备（文件记载）',c.project.device],['地点',c.project.location]].map(([a,b])=>h('tr',{},h('td',{class:'muted',style:'width:34%'},a),h('td',{},b||'—')))),c.project.note?h('p',{class:'muted'},c.project.note):null),
   dev,perm,
@@ -178,13 +185,13 @@ function homePage(){const c=S.config,st=stats();const ok=permOK('text');
   h('div',{class:'card'},h('h2',{},'进度'),h('table',{class:'mini'},...[['点验项已记录状态',st.ps+' / '+st.pt],['点验项已拍照',st.pp+' / '+st.pt],['商务问题',st.qs+' / '+st.qt],['自由记录',st.rec+' 条'],['照片',st.ph+' 张'],['录音',st.au+' 段'],['录像',st.vi+' 段']].map(([a,b])=>h('tr',{},h('td',{},a),h('td',{style:'text-align:right;font-weight:700'},b))))),
   h('div',{class:'card'},h('h2',{},'红线'),...(c.rules||[]).map(r=>h('p',{style:'margin:4px 0'},'· '+r))));
 }
-function qPage(){const c=S.config;const list=h('div',{class:'card'},h('h2',{},'商务问题'),...c.questions.map(q=>{const a=S.q[q.id]||{};const n=photosOf(q.id).length;return h('div',{class:'item',onclick:()=>qSheet(q)},h('div',{class:'t'},h('b',{},q.id+'　'+q.topic),h('span',{class:'muted'},a.summary?a.summary.slice(0,40):(q.suggest?'建议补充，须负责人确认后再问':q.before||''))),n?h('span',{class:'tag'},'📷'+n):null,h('span',{class:'tag'+(a.status&&a.status!=='未问'?' ok':'')},a.status||'未记'))}));return h('div',{},list,h('div',{class:'card'},h('h2',{},'常用短句'),...(c.phrases||[]).map(p=>h('div',{class:'item'},h('div',{class:'t'},h('b',{},p.cn),h('span',{class:'jp'},p.jp)),h('button',{class:'btn',onclick:()=>bigShow(p.jp)},'放大')))))}
+function qPage(){const c=S.config;const list=h('div',{class:'card'},h('h2',{},'商务问题'),...c.questions.map(q=>{const a=S.q[q.id]||{};const n=photosOf(q.id).length;return h('div',{class:'item',onclick:()=>qSheet(q)},h('div',{class:'t'},h('b',{},q.id+'　'+q.topic),h('span',{class:'muted'},a.summary?a.summary.slice(0,40):(q.suggest?'建议补充，须负责人确认后再问':q.before||''))),n?h('span',{class:'tag'},'📷'+n):null,h('span',{class:'tag'+(a.status&&a.status!=='未问'?' ok':'')},a.status||'未记'))}));return h('div',{},list,h('div',{class:'card'},h('h2',{},'常用短句'),langBtn(),...(c.phrases||[]).map(p=>h('div',{class:'item'},h('div',{class:'t'},h('b',{},p.cn),h('span',{class:'jp'},T(p))),h('button',{class:'btn',onclick:()=>bigShow(p)},'放大 / 朗读')))))}
 function qSheet(q){openSheet(q.id+' '+q.topic,draw=>{const a=S.q[q.id]||(S.q[q.id]={});a.by=a.by||'';return h('div',{},
- h('div',{class:'card'},q.suggest?h('div',{class:'banner'},'建议补充问题：须负责人确认后再问'):null,q.before?h('p',{class:'muted'},'此前状态：'+q.before):null,h('p',{},q.cn),h('p',{class:'jp'},q.jp),h('button',{class:'btn pri',style:'width:100%',onclick:()=>bigShow(q.jp)},'放大日语给对方看')),
+ h('div',{class:'card'},q.suggest?h('div',{class:'banner'},'建议补充问题：须负责人确认后再问'):null,q.before?h('p',{class:'muted'},'此前状态：'+q.before):null,h('p',{},q.cn),h('p',{class:'jp'},T(q)),h('div',{class:'row'},h('button',{class:'btn pri',onclick:()=>bigShow(q)},'⛶ 全屏 / 🔊 朗读'),langBtn(draw))),
  h('div',{class:'card'},h('label',{},'状态'),chips(Q_ST,a.status,v=>{a.status=v;a.at=jst();save()}),h('label',{},'答复方式'),chips(MODE,a.mode,v=>{a.mode=v;save()}),
   field('对方原话（日）',a,'jp',{area:true}),field('中文译文',a,'cn',{area:true}),field('答复摘要（只写事实）',a,'summary',{area:true}),field('答复人',a,'by'),field('后续 / 承诺时间',a,'next',{area:true})),
  h('div',{class:'card'},h('h3',{},'照片与录音'),thumbs(q.id,draw)))})}
-function partItem(p){const a=S.parts[p.id]||{};const n=photosOf(p.id).length;return h('div',{class:'item',onclick:()=>pSheet(p)},h('div',{class:'t'},h('b',{},p.id+'　'+p.cn),h('span',{class:'muted'},p.cat+' · '+p.jp)),h('span',{class:'tag'+(n?'':' warn')},'📷'+n),h('span',{class:'tag'+(a.status?(['在机','原机未配','已拍'].includes(a.status)?' ok':' warn'):'')},a.status||'未记'))}
+function partItem(p){const a=S.parts[p.id]||{};const n=photosOf(p.id).length;return h('div',{class:'item',onclick:()=>pSheet(p)},h('div',{class:'t'},h('b',{},p.id+'　'+p.cn),h('span',{class:'muted'},p.cat+' · '+T(p))),h('span',{class:'tag'+(n?'':' warn')},'📷'+n),h('span',{class:'tag'+(a.status?(['在机','原机未配','已拍'].includes(a.status)?' ok':' warn'):'')},a.status||'未记'))}
 function partsPage(){const c=S.config,st=stats();const todo=p=>!(S.parts[p.id]||{}).status||!photosOf(p.id).length&&!['不可拍','不适用','未见'].includes((S.parts[p.id]||{}).status);const show=c.parts.filter(p=>pfilter==='全部'||todo(p));const gen=show.filter(p=>p.general),tab=show.filter(p=>!p.general);
  return h('div',{},!permOK('photo')?h('div',{class:'banner'},'拍摄许可尚未确认（首页）'):null,S.perm.nogo?h('div',{class:'banner'},'不可拍：'+S.perm.nogo):null,
  h('div',{class:'card'},h('h2',{},'拍照点验'),h('p',{style:'margin:0 0 6px'},'已记录 '+st.ps+' / '+st.pt+'　·　已拍照 '+st.pp+' / '+st.pt),c.shotRule?h('p',{class:'muted',style:'margin:0 0 8px'},c.shotRule):null,chips(['全部','只看未完成'],pfilter,v=>{pfilter=v||'全部';render()})),
@@ -192,7 +199,7 @@ function partsPage(){const c=S.config,st=stats();const todo=p=>!(S.parts[p.id]||
  tab.length?h('div',{class:'card'},h('h2',{},'部件确认表 P01、P11–P34'),h('p',{class:'muted',style:'margin:0'},'“在机”只表示对方说明或外观可见，不代表可用。'),...tab.map(partItem)):null,
  !show.length?h('div',{class:'banner ok'},'全部点验项已完成'):null,c.partsNote?h('p',{class:'muted'},c.partsNote):null)}
 function pSheet(p){openSheet(p.id+' '+p.cn,draw=>{const a=S.parts[p.id]||(S.parts[p.id]={});return h('div',{},
- h('div',{class:'card'},h('p',{class:'muted'},p.cat),h('p',{style:'font-weight:700'},p.cn),h('p',{class:'jp'},p.jp),p.shots?h('div',{class:'banner',style:'background:#E3F0F7;color:#0B3D5C'},'📸 拍摄要点：'+p.shots):null,h('button',{class:'btn',style:'width:100%',onclick:()=>bigShow(p.jp,p.general?'こちらを撮影してもよろしいでしょうか。':'こちらの部品の搭載状況を、お分かりになる範囲で教えていただけますか。')},'放大给对方看')),
+ h('div',{class:'card'},h('p',{class:'muted'},p.cat),h('p',{style:'font-weight:700'},p.cn),h('p',{class:'jp'},T(p)),p.shots?h('div',{class:'banner',style:'background:#E3F0F7;color:#0B3D5C'},'📸 拍摄要点：'+p.shots):null,h('div',{class:'row'},h('button',{class:'btn',onclick:()=>bigShow(p,p.general?(S.config.askPhoto||'こちらを撮影してもよろしいでしょうか。'):(S.config.askPart||'こちらの部品の搭載状況を、お分かりになる範囲で教えていただけますか。'))},'⛶ 全屏 / 🔊 朗读'),langBtn(draw))),
  h('div',{class:'card'},h('h3',{},'照片与录音'),thumbs(p.id,draw)),
  h('div',{class:'card'},h('label',{},p.general?'结果':'对方答复'),chips(p.general?GEN_ST:PART_ST,a.status,v=>{a.status=v;a.at=jst();save()}),h('label',{},'答复方式'),chips(MODE,a.mode,v=>{a.mode=v;save()}),p.general?null:h('label',{},'另存件可否随机交付'),p.general?null:chips(['可','否','待定','不适用'],a.deliver,v=>{a.deliver=v;save()}),field('答复人',a,'by'),field('备注（部件名、位置、原话）',a,'note',{area:true}),
   p.id==='P01'?h('div',{},field('类型 / 用途 / 安装位置',S.p01,'a',{area:true}),field('厂家 / 型号 / 零件编号',S.p01,'b',{area:true}),field('缺件范围',S.p01,'c',{area:true})):null))})}
@@ -253,7 +260,7 @@ async function share(file){if(navigator.canShare&&navigator.canShare({files:[fil
 // ---------- boot
 let persisted=false;
 (async()=>{try{db=await openDB();S=(await kvGet('state'))||blank();await loadPhotoMeta();if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persist().catch(()=>false)}$('#saved').textContent=S.updated?'已存本机 '+S.updated.slice(11,16):'就绪';render()}catch(e){document.body.textContent='无法打开本机存储：'+e.message+'。请改用纸质单。'}
- if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+ if('speechSynthesis'in window)speechSynthesis.getVoices();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 window.addEventListener('pagehide',()=>{stopRec();if(S)save(true)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S){stopRec();save(true)}});
 </script>
