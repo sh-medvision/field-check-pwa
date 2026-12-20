@@ -77,7 +77,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='1.9.0';
+const APP_VERSION='1.9.1';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -119,12 +119,12 @@ function allAudios(){return photosMeta.filter(p=>p.kind==='audio')}
 let rec=null;
 async function startRec(link,after,who){if(!S.device.prefix){alert('请先到首页选择编号前缀');return}if(who==='日方'&&!permOK('audio')){alert('首页“录音许可”尚未标为已获许可或部分许可。请先征得对方同意。');return}if(who==='我方'&&S.perm.audio==='未获许可'&&!confirm('现场未获录音许可。我方口述也可能录入周围声音，确认在允许的场合口述？'))return;
  if(!window.MediaRecorder||!navigator.mediaDevices){alert('此设备不支持 App 内录音。请改用“语音备忘录”录音，并在此处点“外部录音打点”。');return}
- try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const types=['audio/mp4','audio/webm;codecs=opus','audio/webm'];const mt=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';const mr=new MediaRecorder(stream,mt?{mimeType:mt}:{});const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}const stream=await navigator.mediaDevices.getUserMedia({audio:true});const types=['audio/mp4','audio/webm;codecs=opus','audio/webm'];const mt=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';const mr=new MediaRecorder(stream,mt?{mimeType:mt}:{});const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   rec={mr,stream,link,after,who,t0:Date.now(),start:jst(),chunks};mr.onstop=()=>finishRec();mr.start(1000);rec.timer=setInterval(()=>{const b=$('#recbtn');if(b)b.textContent='⏹ 停止 '+fmtDur((Date.now()-rec.t0)/1000)},500);after&&after()}
  catch(e){alert('无法开始录音：'+e.message+'\n可改用“语音备忘录”，并点“外部录音打点”。')}}
 function fmtDur(x){x=Math.round(x);return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 function stopRec(){if(rec&&rec.mr.state!=='inactive')rec.mr.stop()}
-async function finishRec(){const r=rec;rec=null;clearInterval(r.timer);r.stream.getTracks().forEach(t=>t.stop());try{const type=(r.mr.mimeType||(r.chunks[0]&&r.chunks[0].type)||'audio/mp4').split(';')[0];const blob=new Blob(r.chunks,{type});if(!blob.size)throw Error('录音为空');S.seq.audio=(S.seq.audio||0)+1;const id=S.device.prefix+'-A'+String(S.seq.audio).padStart(3,'0');
+async function finishRec(){const r=rec;rec=null;clearInterval(r.timer);r.stream.getTracks().forEach(t=>t.stop());try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}try{const type=(r.mr.mimeType||(r.chunks[0]&&r.chunks[0].type)||'audio/mp4').split(';')[0];const blob=new Blob(r.chunks,{type});if(!blob.size)throw Error('录音为空');S.seq.audio=(S.seq.audio||0)+1;const id=S.device.prefix+'-A'+String(S.seq.audio).padStart(3,'0');
  await photoPut({id,kind:'audio',blob,type,ext:type.includes('mp4')?'m4a':type.includes('webm')?'webm':'audio',size:blob.size,dur:Math.round((Date.now()-r.t0)/1000),ts:r.start,author:S.device.author,link:r.link,who:r.who,caption:'',void:false});await save(true);await loadPhotoMeta();toast(id+' 录音已存本机')}catch(e){alert('录音保存失败：'+e.message)}r.after&&r.after();if(!viewing)render()}
 async function playAudio(id,el){const p=await photoGet(id);if(!p)return;const u=URL.createObjectURL(p.blob);const a=h(p.kind==='video'?'video':'audio',{controls:true,playsInline:true,src:u,style:'width:100%'});el.replaceWith(a);a.play().catch(()=>{})}
 function audioBox(link,refresh,compact){const list=audiosOf(link).concat(videosOf(link));const holder=S.marks||(S.marks={});const marks=holder[link]||[];
@@ -162,7 +162,12 @@ function whoPicker(obj,key,after){const cs=contacts();return h('div',{},h('label
 function L(){return S.lang==='en'?'en':'jp'}
 function T(o){if(!o)return'';if(typeof o==='string')return o;return o[L()]||o.jp||''}
 function langBtn(after){return h('button',{class:'btn',type:'button',style:'white-space:nowrap',onclick:()=>{S.lang=L()==='en'?'jp':'en';save();after?after():render()}},L()==='en'?'English ⇄ 日本語':'日本語 ⇄ English')}
-function speak(text,rate){if(!('speechSynthesis'in window)){alert('此设备不支持朗读');return}speechSynthesis.cancel();const lang=L()==='en'?'en-US':'ja-JP';const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=rate||1;const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith(lang.slice(0,2)));if(vs.length)u.voice=vs.find(v=>v.localService)||vs[0];else toast('未找到'+(lang==='ja-JP'?'日语':'英语')+'声音，见说明');speechSynthesis.speak(u)}
+function speak(text,rate){if(!('speechSynthesis'in window)){alert('此设备不支持朗读');return}const ss=window.speechSynthesis;const lang=L()==='en'?'en-US':'ja-JP';
+ const go=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{ss.resume()}catch(e){}const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=rate||1;u.volume=1;
+  const vs=ss.getVoices().filter(v=>v.lang&&v.lang.replace('_','-').toLowerCase()===lang.toLowerCase());const def=vs.find(v=>v.default)||null;if(def)u.voice=def;
+  let started=false;u.onstart=()=>{started=true};u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')toast('朗读出错：'+e.error)};
+  ss.speak(u);setTimeout(()=>{if(!started&&!ss.speaking)alert('没有开始朗读。请检查：\n1. 侧边静音开关或控制中心的静音模式是否开启（静音时网页朗读没有声音）；\n2. 媒体音量是否调到最大；\n3. 是否连着蓝牙耳机；\n4. 设置 > 辅助功能 > 朗读内容 > 声音 中已下载'+(lang==='ja-JP'?'日语':'英语')+'声音。\n刚刚用过录音的话，关掉 App 再打开一次。')},2500)};
+ if(ss.speaking||ss.pending){ss.cancel();setTimeout(go,150)}else go()}
 let bigItems=[];
 function bigShow(...items){bigItems=items.filter(Boolean);drawBig();$('#big').style.display='block'}
 function drawBig(){const b=$('#big');const texts=bigItems.map(T).filter(Boolean);const all=texts.join('\n');b.replaceChildren(h('div',{class:'row',style:'margin-bottom:18px'},langBtn(drawBig)),...texts.map(t=>h('p',{lang:L()==='en'?'en':'ja'},t)),h('div',{class:'row',style:'margin-bottom:10px'},h('button',{class:'btn pri',style:'font-size:19px;min-height:56px',onclick:()=>speak(all,1)},'🔊 朗读'),h('button',{class:'btn',style:'font-size:19px;min-height:56px',onclick:()=>speak(all,.75)},'🐢 慢速'),h('button',{class:'btn',style:'font-size:19px;min-height:56px',onclick:()=>speechSynthesis.cancel()},'⏹ 停')),h('button',{class:'btn',style:'width:100%;font-size:20px;min-height:56px',onclick:()=>{speechSynthesis.cancel();b.style.display='none'}},'关闭'))}
