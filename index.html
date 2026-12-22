@@ -78,7 +78,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='2.0.4';
+const APP_VERSION='2.0.5';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -217,7 +217,7 @@ function homePage(){const c=S.config,st=stats();const ok=permOK('text');
   h('div',{class:'row',style:'margin-bottom:12px'},h('span',{class:'muted',style:'flex:1 1 40%'},'给对方看 / 朗读的语言：'),langBtn()),
   h('div',{class:'banner'+(ok?' ok':'')},ok?'文字记录已获许可（'+S.perm.text+'）':'文字记录许可：'+S.perm.text+'，确认前只做寒暄'),
   h('div',{class:'card'},h('h2',{},c.project.title),h('table',{class:'mini'},...[['日期',c.project.date],['设备（文件记载）',c.project.device],['地点',c.project.location]].map(([a,b])=>h('tr',{},h('td',{class:'muted',style:'width:34%'},a),h('td',{},b||'—')))),c.project.note?h('p',{class:'muted'},c.project.note):null,c.model?h('div',{style:'margin-top:10px'},modelBtn(true)):null),
-  dev,h('div',{class:'card'},h('h2',{},'卖方代拍模式（iPad）'),h('p',{class:'muted',style:'margin:0 0 8px'},'把 iPad 交给卖方人员：只显示委托方确认项，日语界面，逐项拍照；看不到问题、记录等其他页面。出无尘室后由拍卖行在“照片审核”里逐张确认。'),h('button',{class:'btn pri',style:'width:100%',onclick:enterOp},'进入卖方代拍模式'),h('p',{class:'muted'},'退出：长按左上角 WD 标志 2 秒。')),perm,
+  dev,h('div',{class:'card'},h('h2',{},'卖方代拍模式（iPad）'),h('p',{class:'muted',style:'margin:0 0 8px'},'把 iPad 交给卖方人员：只显示委托方确认项，日语界面，逐项拍照；看不到问题、记录等其他页面。出无尘室后由拍卖行在“照片审核”里逐张确认。'),h('button',{class:'btn pri',style:'width:100%',onclick:enterOp},'进入卖方代拍模式'),h('p',{class:'muted'},'退出：长按左上角 WD 标志 2 秒，或连点 5 次。')),perm,
   h('div',{class:'card'},h('h2',{},'人员'),editField('我方人员',S.people,'ours','例：WD、Johanna'),h('label',{},'对方人员（预先录入，答复时点选）'),...contacts().map((c,i)=>h('div',{class:'item'},h('div',{class:'t'},h('b',{},c.name),h('span',{class:'muted'},[c.org,c.role].filter(Boolean).join(' · ')||'—')),h('button',{class:'btn',onclick:()=>{const n=prompt('姓名',c.name);if(n==null)return;const o=prompt('所属',c.org||'');const r=prompt('职务或负责范围',c.role||'');Object.assign(c,{name:n.trim()||c.name,org:(o||'').trim(),role:(r||'').trim()});save();render()}},'改'),h('button',{class:'btn danger',onclick:()=>{if(confirm('删除 '+c.name+'？已记录的答复人文字不受影响。')){contacts().splice(i,1);save();render()}}},'删'))),h('button',{class:'btn',style:'width:100%;margin-top:8px',onclick:()=>addContact(render)},'＋ 添加对方人员')),
   h('div',{class:'card'},h('h2',{},'进度'),h('table',{class:'mini'},...[['点验项已记录状态',st.ps+' / '+st.pt],['点验项已拍照',st.pp+' / '+st.pt],['商务问题',st.qs+' / '+st.qt],['自由记录',st.rec+' 条'],['照片',st.ph+' 张'],['录音',st.au+' 段'],['录像',st.vi+' 段']].map(([a,b])=>h('tr',{},h('td',{},a),h('td',{style:'text-align:right;font-weight:700'},b))))),
   h('div',{class:'card'},h('h2',{},'红线'),...(c.rules||[]).map(r=>h('p',{style:'margin:4px 0'},'· '+r))));
@@ -268,7 +268,7 @@ function enterOp(){if(!S.device.prefix){alert('请先在本页选择编号前缀
  if(!permOK('photo')){if(!confirm('“拍摄许可”尚未标为已获许可。按拍卖行安排由卖方代拍，现在标为“已获许可”？'))return;S.perm.photo='已获许可';S.perm.who=(S.perm.who?S.perm.who+'；':'')+jst().slice(5,16)+' 拍卖行安排，卖方用我方 iPad 代拍，照片经拍卖行确认'}
  S.op=Object.assign(S.op||{},{on:true,shooter:who.trim(),view:'list',cur:null});save(true);window.scrollTo(0,0);render()}
 function exitOp(){if(!opOn())return;if(!confirm('退出卖方代拍模式，回到完整界面？'))return;S.op.on=false;save(true);tab='home';render()}
-(()=>{const lg=document.querySelector('header svg');let t=null;const clr=()=>{clearTimeout(t);t=null};lg.style.webkitTouchCallout='none';lg.style.userSelect='none';lg.addEventListener('pointerdown',()=>{clr();t=setTimeout(()=>{t=null;exitOp()},1500)});['pointerup','pointerleave','pointercancel'].forEach(e=>lg.addEventListener(e,clr));lg.addEventListener('contextmenu',e=>e.preventDefault())})();
+(()=>{const lg=document.querySelector('header svg');lg.style.webkitTouchCallout='none';lg.style.webkitUserSelect='none';lg.style.userSelect='none';lg.style.touchAction='none';let t0=0,taps=[];const down=e=>{t0=Date.now();if(e.cancelable)e.preventDefault()};const up=e=>{if(!t0)return;const now=Date.now(),held=now-t0;t0=0;if(e.cancelable)e.preventDefault();taps=taps.filter(x=>now-x<3000);taps.push(now);if(held>=1200||taps.length>=5){taps=[];exitOp()}};lg.addEventListener('touchstart',down,{passive:false});lg.addEventListener('touchend',up,{passive:false});lg.addEventListener('mousedown',down);lg.addEventListener('mouseup',up);lg.addEventListener('contextmenu',e=>e.preventDefault())})();
 function opGo(view,cur){S.op.view=view;if(cur!==undefined)S.op.cur=cur;save();render();window.scrollTo(0,0)}
 function opPage(){if(S.op.view==='review')return reviewPage(true);if(S.op.view==='item'){const p=opItems().find(x=>x.id===S.op.cur);if(p)return opItem(p)}
  const its=opItems(),done=its.filter(opDone).length,notice=opCfg().notice||OP_NOTICE;
@@ -276,7 +276,7 @@ function opPage(){if(S.op.view==='review')return reviewPage(true);if(S.op.view==
   h('div',{class:'card'},h('h2',{},'撮影項目　'+done+' / '+its.length+' 完了'),h('p',{class:'muted',style:'margin:0'},'項目を押して撮影してください。'),
    ...its.map(p=>{const a=(S.op.it||{})[p.id]||{};const n=photosOf(p.id).length;return h('div',{class:'item',onclick:()=>opGo('item',p.id)},h('div',{class:'t'},h('b',{style:'font-size:19px'},p.jp),h('span',{class:'muted'},p.id+(p.cn?'　'+p.cn:''))),h('span',{class:'tag'+(n?' ok':'')},'📷 '+n),a.st&&a.st!=='撮影済み'?h('span',{class:'tag warn'},a.st):null)})),
   h('button',{class:'btn pri big',onclick:()=>opGo('review')},'写真の確認 ／ 照片审核（出无尘室后）'),
-  h('p',{class:'muted',style:'text-align:center;margin-top:16px'},'我方退出：长按左上角 WD 标志 2 秒'))}
+  h('p',{class:'muted',style:'text-align:center;margin-top:16px'},'我方退出：长按左上角 WD 标志 2 秒，或连点 5 次'))}
 function opItem(p){const its=opItems(),i=its.indexOf(p),a=opRec(p.id),list=photosOf(p.id),redraw=()=>render();
  const nb=(j,t)=>h('button',{class:'btn big',disabled:j<0||j>=its.length,onclick:()=>opGo('item',its[j].id)},t);
  return h('div',{class:'op'},h('div',{class:'row',style:'margin-bottom:10px'},h('button',{class:'btn',style:'flex:0 0 auto',onclick:()=>opGo('list')},'← 一覧へ'),h('span',{class:'muted',style:'text-align:right'},(i+1)+' / '+its.length)),
