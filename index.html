@@ -78,7 +78,7 @@ table.mini{width:100%;border-collapse:collapse;font-size:14px}table.mini td{bord
 <input type="file" id="bakfile" accept=".json,application/json" class="hide">
 <script>
 'use strict';
-const APP_VERSION='2.0.0';
+const APP_VERSION='2.0.1';
 const EV=['未确认','目视记录','对方书面答复','对方口头说明','无法提供','不适用'];
 const CATS=['身份核对','部件确认','商务问题','现场环境','搬出条件','对方提供资料','其他'];
 const PART_ST=['在机','另存','缺件','原机未配','不明','对方未答'];
@@ -353,14 +353,15 @@ function report(t){const c=S.config;const tb=(rows,keep)=>'<table>'+rows.map((r,
  const th=allPhotos().filter(p=>!p.void&&okExp(p)).map(p=>'<figure><img src="'+p.thumb+'"><figcaption>'+esc(p.id+' '+(p.link||'')+' '+(p.caption||''))+'</figcaption></figure>').join('');
  return'<!doctype html><meta charset="utf-8"><title>现场事实记录草稿</title><style>body{font:13px/1.5 sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 18px}td,th{border:1px solid #999;padding:4px;vertical-align:top}th{background:#eef}figure{display:inline-block;width:160px;margin:4px;font-size:11px}figure img{width:160px}</style><h1>'+esc(c.project.title)+' 现场事实记录（草稿，待人工复核）</h1><p>导出时间 '+esc(jst())+' JST · 记录人 '+esc(S.device.author)+'（'+esc(S.device.prefix)+'）</p><p>设备（文件记载）：'+esc(c.project.device)+'</p><h2>现场许可</h2>'+tb([['项','状态'],['文字记录',S.perm.text],['拍摄',S.perm.photo],['照片用于报告',S.perm.share],['不可拍',S.perm.nogo],['许可人/时间/方式',S.perm.who],['我方',S.people.ours],['对方人员',contacts().map(cname).join('；')||S.people.theirs]])+'<h2>商务问题</h2>'+tb(t.Q)+'<h2>部件确认</h2><p>只记录对方说明或经许可目视到的外观标识，不代表设备状态或可用性。</p>'+tb(t.P.filter((r,i)=>!i||r[13]!=='我方补充'),[0,2,4,5,6,7,8,10,14,15])+(t.P.some(r=>r[13]==='我方补充')?'<h2>委托方清单外的补充观察（B 组）</h2><p>按机型整机模块由我方补充，只记录事实，供委托方参考。</p>'+tb(t.P.filter((r,i)=>!i||r[13]==='我方补充'),[0,2,4,5,6,7,8,10,14,15]):'')+'<p>P01 补充：'+esc([S.p01.a,S.p01.b,S.p01.c].join(' / '))+'</p>'+(t.NP?'<h2>铭牌抄录</h2><p>逐字抄录现场所见；对照栏仅供参考，不作同一性结论。</p>'+tb(t.NP):'')+'<h2>记录</h2>'+tb(t.R)+'<h2>对方承诺提供的资料</h2>'+tb([['资料','方式/时间/联系人']].concat(S.promises.map(p=>[p.what,p.how])))+'<h2>照片缩略图</h2>'+th+(c.model?'<h2>附录：公开资料参考（非本机信息）</h2><p>'+esc(c.model.note||'')+'</p>'+(c.model.summary||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+'<ul>'+(c.model.links||[]).filter(l=>safeUrl(l.url)).map(l=>'<li>'+esc(l.t)+'：'+esc(l.url)+'</li>').join('')+'</ul>':'')}
 const BATCH=40,VBATCH=4;
-function readyBtn(file,label){const m=$('#exout');m.append(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>share(file)},'⬇ 保存 '+label+'（'+(file.size/1048576).toFixed(1)+' MB）'))}
-async function doExport(kind,batch){const msg=$('#exmsg');try{await save(true);const stamp=jst().replace(/[-: ]/g,'').slice(0,12);const base='field_'+(S.device.prefix||'X')+'_'+stamp;const data=JSON.stringify({app:'wdqa-field',version:APP_VERSION,exported_jst:jst(),state:JSON.parse(JSON.stringify(S)),photos:photosMeta.map(({thumb,...m})=>m)},null,1);
+function readyBtn(file,label){const m=$('#exout');m.replaceChildren(h('button',{class:'btn pri',style:'width:100%;margin-top:8px',onclick:()=>share(file)},'⬇ 保存 '+label+'（'+(file.size/1048576).toFixed(1)+' MB）'))}
+let exporting=false;
+async function doExport(kind,batch){const msg=$('#exmsg');if(exporting)return;exporting=true;$('#exout').replaceChildren();try{await save(true);const stamp=jst().replace(/[-: ]/g,'').slice(0,12);const base='field_'+(S.device.prefix||'X')+'_'+stamp;const data=JSON.stringify({app:'wdqa-field',version:APP_VERSION,exported_jst:jst(),state:JSON.parse(JSON.stringify(S)),photos:photosMeta.map(({thumb,...m})=>m)},null,1);
  msg.textContent='正在生成，请勿离开此页…';
  if(kind==='json'){readyBtn(new File([data],base+'_数据备份.json',{type:'application/json'}),'数据备份 JSON');msg.textContent='已生成，点下方按钮保存到“文件”';return}
  const t=tables();
  if(kind==='data'){const z=await makeZip([{name:'data.json',data},{name:'问题.csv',data:csv(t.Q)},{name:'部件.csv',data:csv(t.P)},{name:'记录.csv',data:csv(t.R)},{name:'照片与录音清单.csv',data:csv(t.F)},...(t.NP?[{name:'铭牌抄录.csv',data:csv(t.NP)}]:[]),{name:'报告草稿.html',data:report(t)}]);readyBtn(new File([z],base+'_数据与报告.zip',{type:'application/zip'}),'数据与报告 ZIP');msg.textContent='已生成，点下方按钮保存';return}
  const src=kind==='audio'?allAudios():kind==='video'?allVideos().filter(okExp):allPhotos().filter(okExp);const B=kind==='video'?VBATCH:BATCH;const dir={audio:'audio/',video:'video/'}[kind]||'photos/';const list=src.slice(batch*B,(batch+1)*B);const files=[];for(const m of list){const p=await photoGet(m.id);files.push({name:dir+(m.void?'作废_':'')+t.pn(m),data:p.blob})}
- const z=await makeZip(files);const nm={audio:'录音',video:'录像'}[kind]||'照片';readyBtn(new File([z],base+'_'+nm+(batch+1)+'.zip',{type:'application/zip'}),nm+'第 '+(batch+1)+' 批');msg.textContent='已生成，点下方按钮保存'}catch(e){msg.textContent='导出失败：'+e.message;alert('导出失败：'+e.message)}}
+ const z=await makeZip(files);const nm={audio:'录音',video:'录像'}[kind]||'照片';readyBtn(new File([z],base+'_'+nm+(batch+1)+'.zip',{type:'application/zip'}),nm+'第 '+(batch+1)+' 批');msg.textContent='已生成，点下方按钮保存'}catch(e){msg.textContent='导出失败：'+e.message;alert('导出失败：'+e.message)}finally{exporting=false}}
 async function share(file){if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return}catch(e){if(e.name==='AbortError')return}}const u=URL.createObjectURL(file);const a=h('a',{href:u,download:file.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 // ---------- boot
 let persisted=false,swReg=null;
